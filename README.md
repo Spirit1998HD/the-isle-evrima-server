@@ -58,7 +58,7 @@ services:
 ## Environment variables
 
 ### Server & SteamCMD
-
+ 
 | Variable | Description | Default |
 | --- | --- | --- |
 | `TZ` | Container timezone | `UTC` |
@@ -68,18 +68,18 @@ services:
 | `SERVER_EXTRA_ARGS` | Additional CLI flags appended to the server launch command | `""` |
 | `EOS_CLIENT_ID` | Epic Online Services `DedicatedServerClientId` INI override | `xyza7891gk5PRo3J7G9puCJGFJjmEguW` |
 | `EOS_CLIENT_SECRET` | Epic Online Services `DedicatedServerClientSecret` INI override | `pKWl6t5i9NJK8gTpVlAxzENZ65P8hYzodV8Dqe5Rlc8`
-
+ 
 ### IslePilot Plugin (`islepilot-config.json`)
-
+ 
 | Variable | Description | Default |
 | --- | --- | --- |
 | `ISLEPILOT_API_KEY` | IslePilot API key (`apiKey`) | `""` |
 | `ISLEPILOT_BACKEND_URL` | IslePilot backend URL (`backendUrl`) | `[https://islepilot.eu](https://islepilot.eu)` |
 | `ISLEPILOT_HEARTBEAT_INTERVAL_SECONDS` | Heartbeat interval in seconds (`heartbeatIntervalSeconds`) | `10` |
 | `ISLEPILOT_UNREAL_LOG_PATH` | Optional Unreal log path (`unrealLogPath`) | `""`
-
+ 
 ### TheIsleProxPlugin (`TheIsle/Binaries/Linux/settings.json`)
-
+ 
 | Variable | Description | Default |
 | --- | --- | --- |
 | `ISLEPROX_CHANNEL_NAME` | Voice channel name (`channel_name`) | `Proximity Chat` |
@@ -88,9 +88,8 @@ services:
 | `ISLEPROX_RANGE_NORMAL` | Normal speaking range in meters (`range_normal`) | `40` |
 | `ISLEPROX_RANGE_WHISPER` | Whisper range in meters (`range_whisper`) | `20` |
 | `ISLEPROX_RANGE_SHOUTING` | Shouting range in meters (`range_shouting`) | `60`
-
-
-
+ 
+ 
 ## Ports
 
 The `Dockerfile` does not hardcode `EXPOSE` so port mappings stay flexible via `-p` / `ports`.
