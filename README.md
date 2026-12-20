@@ -90,6 +90,7 @@ services:
 | `ISLEPROX_RANGE_SHOUTING` | Shouting range in meters (`range_shouting`) | `60`
 
 
+
 ## Ports
 
 The `Dockerfile` does not hardcode `EXPOSE` so port mappings stay flexible via `-p` / `ports`.
