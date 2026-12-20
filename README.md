@@ -74,7 +74,7 @@ services:
 | Variable | Description | Default |
 | --- | --- | --- |
 | `ISLEPILOT_API_KEY` | IslePilot API key (`apiKey`) | `""` |
-| `ISLEPILOT_BACKEND_URL` | IslePilot backend URL (`backendUrl`) | `[https://islepilot.eu](https://islepilot.eu)` |
+| `ISLEPILOT_BACKEND_URL` | IslePilot backend URL (`backendUrl`) | `https://islepilot.eu` |
 | `ISLEPILOT_HEARTBEAT_INTERVAL_SECONDS` | Heartbeat interval in seconds (`heartbeatIntervalSeconds`) | `10` |
 | `ISLEPILOT_UNREAL_LOG_PATH` | Optional Unreal log path (`unrealLogPath`) | `""`
 
