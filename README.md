@@ -69,8 +69,6 @@ services:
 | `EOS_CLIENT_ID` | Epic Online Services `DedicatedServerClientId` INI override | `xyza7891gk5PRo3J7G9puCJGFJjmEguW` |
 | `EOS_CLIENT_SECRET` | Epic Online Services `DedicatedServerClientSecret` INI override | `pKWl6t5i9NJK8gTpVlAxzENZ65P8hYzodV8Dqe5Rlc8`
 
- |
-
 ### IslePilot Plugin (`islepilot-config.json`)
 
 | Variable | Description | Default |
@@ -79,8 +77,6 @@ services:
 | `ISLEPILOT_BACKEND_URL` | IslePilot backend URL (`backendUrl`) | `[https://islepilot.eu](https://islepilot.eu)` |
 | `ISLEPILOT_HEARTBEAT_INTERVAL_SECONDS` | Heartbeat interval in seconds (`heartbeatIntervalSeconds`) | `10` |
 | `ISLEPILOT_UNREAL_LOG_PATH` | Optional Unreal log path (`unrealLogPath`) | `""`
-
- |
 
 ### TheIsleProxPlugin (`TheIsle/Binaries/Linux/settings.json`)
 
@@ -93,7 +89,6 @@ services:
 | `ISLEPROX_RANGE_WHISPER` | Whisper range in meters (`range_whisper`) | `20` |
 | `ISLEPROX_RANGE_SHOUTING` | Shouting range in meters (`range_shouting`) | `60`
 
- |
 
 ## Ports
 
