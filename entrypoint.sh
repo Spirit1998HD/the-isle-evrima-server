@@ -3,6 +3,7 @@ set -euo pipefail
 
 STEAMCMD="/home/steam/steamcmd/steamcmd.sh"
 STEAM_APP_ID="412680"
+STEAM_DATA_DIR="/home/steam/data"
 SERVER_DIR="/home/steam/server"
 FIRST_RUN_MARKER="${SERVER_DIR}/.installed"
 
@@ -78,9 +79,10 @@ term_handler() {
 trap term_handler SIGTERM SIGINT
 
 # 1. Install or update the server via SteamCMD
+mkdir -p "$STEAM_DATA_DIR" "$SERVER_DIR"
 if [ ! -e "$FIRST_RUN_MARKER" ] || [ "$UPDATE_ON_START" = "true" ]; then
   echo "[entrypoint] Installing/updating The Isle Dedicated Server (branch: ${STEAM_BRANCH})..."
-  "$STEAMCMD" \
+  HOME="$STEAM_DATA_DIR" "$STEAMCMD" \
     +force_install_dir "$SERVER_DIR" \
     +login anonymous \
     +app_update "$STEAM_APP_ID" -beta "$STEAM_BRANCH" \
@@ -92,7 +94,7 @@ if [ ! -e "$FIRST_RUN_MARKER" ] || [ "$UPDATE_ON_START" = "true" ]; then
 fi
 
 # 2. Update both plugins on every start
-mkdir -p "$SERVER_DIR" "$PLUGIN_DIR"
+mkdir -p "$PLUGIN_DIR"
 download_plugin "$ISLEPILOT_URL" "$ISLEPILOT_SO"
 download_plugin "$ISLEPROX_URL" "$ISLEPROX_SO"
 
