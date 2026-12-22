@@ -7,18 +7,19 @@ SERVER_DIR="/home/steam/server"
 START_SCRIPT="${SERVER_DIR}/TheIsleServer.sh"
 FIRST_RUN_MARKER="${SERVER_DIR}/.installed"
 
+PLUGIN_DIR="${SERVER_DIR}/TheIsle/Binaries/Linux"
+
 STEAM_BRANCH="${STEAM_BRANCH:-evrima}"
 UPDATE_ON_START="${UPDATE_ON_START:-false}"
 SERVER_PORT="${SERVER_PORT:-7777}"
 SERVER_EXTRA_ARGS="${SERVER_EXTRA_ARGS:-}"
 
-ISLEPILOT_SO="${SERVER_DIR}/libisleplugin.so"
-ISLEPILOT_CFG="${SERVER_DIR}/islepilot-config.json"
+ISLEPILOT_SO="${PLUGIN_DIR}/libisleplugin.so"
+ISLEPILOT_CFG="${PLUGIN_DIR}/islepilot-config.json"
 ISLEPILOT_URL="https://islepilot.eu/cdn/plugin/libisleplugin.so"
 
-ISLEPROX_SO="${SERVER_DIR}/TheIsleProxPlugin.so"
-ISLEPROX_CFG_DIR="${SERVER_DIR}/TheIsle/Binaries/Linux"
-ISLEPROX_CFG="${ISLEPROX_CFG_DIR}/settings.json"
+ISLEPROX_SO="${PLUGIN_DIR}/TheIsleProxPlugin.so"
+ISLEPROX_CFG="${PLUGIN_DIR}/settings.json"
 ISLEPROX_URL="https://cdn.isle-voip.com/server/linux/TheIsleProxPlugin.so"
 
 SERVER_PID=""
@@ -46,14 +47,17 @@ download_plugin() {
 
 merge_json_config() {
   local target="$1"
-  local defaults_json="$2"
-  local patch_json="$3"
+  local patch_json="$2"
   local tmp="${target}.tmp.$$"
+
+  if [ "$patch_json" = "{}" ]; then
+    return 0
+  fi
 
   if [ -f "$target" ]; then
     jq -s '.[0] * .[1]' "$target" <(printf '%s\n' "$patch_json") > "$tmp"
   else
-    jq -s '.[0] * .[1]' <(printf '%s\n' "$defaults_json") <(printf '%s\n' "$patch_json") > "$tmp"
+    printf '%s\n' "$patch_json" | jq '.' > "$tmp"
   fi
 
   mv -f "$tmp" "$target"
@@ -88,19 +92,12 @@ if [ ! -e "$FIRST_RUN_MARKER" ] || [ "$UPDATE_ON_START" = "true" ]; then
 fi
 
 # 2. Update both plugins on every start
-mkdir -p "$SERVER_DIR" "$ISLEPROX_CFG_DIR"
+mkdir -p "$SERVER_DIR" "$PLUGIN_DIR"
 download_plugin "$ISLEPILOT_URL" "$ISLEPILOT_SO"
 download_plugin "$ISLEPROX_URL" "$ISLEPROX_SO"
 
-# 3. Create or merge plugin configuration files from non-empty environment variables
-ISLEPILOT_DEFAULTS=$(jq -n '{
-  apiKey: "",
-  backendUrl: "https://islepilot.eu",
-  heartbeatIntervalSeconds: 10,
-  unrealLogPath: ""
-}')
-
-ISLEPILOT_PATCH=$(jq -n \
+# 3. Merge plugin configuration files only for non-empty environment variables
+ISLEPILOT_PATCH=$(jq -c -n \
   --arg apiKey "${ISLEPILOT_API_KEY:-}" \
   --arg backendUrl "${ISLEPILOT_BACKEND_URL:-}" \
   --arg heartbeatIntervalSeconds "${ISLEPILOT_HEARTBEAT_INTERVAL_SECONDS:-}" \
@@ -111,18 +108,9 @@ ISLEPILOT_PATCH=$(jq -n \
    + (if $heartbeatIntervalSeconds != "" then {heartbeatIntervalSeconds: ($heartbeatIntervalSeconds | tonumber)} else {} end)
    + (if $unrealLogPath != "" then {unrealLogPath: $unrealLogPath} else {} end)')
 
-merge_json_config "$ISLEPILOT_CFG" "$ISLEPILOT_DEFAULTS" "$ISLEPILOT_PATCH"
+merge_json_config "$ISLEPILOT_CFG" "$ISLEPILOT_PATCH"
 
-ISLEPROX_DEFAULTS=$(jq -n '{
-  channel_name: "Proximity Chat",
-  channel_password: "",
-  server_hash: "CHANGE_ME",
-  range_normal: 40,
-  range_whisper: 20,
-  range_shouting: 60
-}')
-
-ISLEPROX_PATCH=$(jq -n \
+ISLEPROX_PATCH=$(jq -c -n \
   --arg channel_name "${ISLEPROX_CHANNEL_NAME:-}" \
   --arg channel_password "${ISLEPROX_CHANNEL_PASSWORD:-}" \
   --arg server_hash "${ISLEPROX_SERVER_HASH:-}" \
@@ -137,7 +125,7 @@ ISLEPROX_PATCH=$(jq -n \
    + (if $range_whisper != "" then {range_whisper: ($range_whisper | tonumber)} else {} end)
    + (if $range_shouting != "" then {range_shouting: ($range_shouting | tonumber)} else {} end)')
 
-merge_json_config "$ISLEPROX_CFG" "$ISLEPROX_DEFAULTS" "$ISLEPROX_PATCH"
+merge_json_config "$ISLEPROX_CFG" "$ISLEPROX_PATCH"
 
 # 4. Launch the default start script with LD_PRELOAD and logging always enabled
 chmod +x "$START_SCRIPT"
@@ -164,4 +152,3 @@ echo "[entrypoint] Starting TheIsleServer.sh on port ${SERVER_PORT}..."
 SERVER_PID=$!
 
 wait "$SERVER_PID"
-```[cite: 1, 2, 3, 4]
