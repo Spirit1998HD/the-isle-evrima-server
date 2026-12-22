@@ -66,12 +66,12 @@ merge_json_config() {
 
 term_handler() {
   echo "[entrypoint] Stopping server..."
-  pkill --signal 2 --echo TheIsle || true
-  while pgrep -f "TheIsle" >/dev/null 2>&1; do
+  pkill -INT -f "TheIsleServer-Linux-Shipping" || pkill --signal 2 --echo TheIsle || true
+  while pgrep -f "TheIsleServer-Linux-Shipping" >/dev/null 2>&1; do
     sleep 2
   done
   if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
-    wait "$SERVER_PID" || true
+    wait "$SERVER_PID" 2>/dev/null || true
   fi
   exit 0
 }
@@ -163,4 +163,8 @@ echo "[entrypoint] Starting TheIsleServer-Linux-Shipping on port ${SERVER_PORT}.
   "${EXTRA_ARGS[@]}" &
 SERVER_PID=$!
 
+set +e
 wait "$SERVER_PID"
+EXIT_CODE=$?
+set -e
+exit "$EXIT_CODE"
