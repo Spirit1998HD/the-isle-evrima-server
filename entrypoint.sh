@@ -4,10 +4,10 @@ set -euo pipefail
 STEAMCMD="/home/steam/steamcmd/steamcmd.sh"
 STEAM_APP_ID="412680"
 SERVER_DIR="/home/steam/server"
-START_SCRIPT="${SERVER_DIR}/TheIsleServer.sh"
 FIRST_RUN_MARKER="${SERVER_DIR}/.installed"
 
 PLUGIN_DIR="${SERVER_DIR}/TheIsle/Binaries/Linux"
+SHIPPING_BIN="${PLUGIN_DIR}/TheIsleServer-Linux-Shipping"
 
 STEAM_BRANCH="${STEAM_BRANCH:-evrima}"
 UPDATE_ON_START="${UPDATE_ON_START:-false}"
@@ -127,10 +127,17 @@ ISLEPROX_PATCH=$(jq -c -n \
 
 merge_json_config "$ISLEPROX_CFG" "$ISLEPROX_PATCH"
 
-# 4. Launch the default start script with LD_PRELOAD and logging always enabled
-chmod +x "$START_SCRIPT"
+# 4. Launch the shipping binary directly with LD_PRELOAD and logging always enabled
+if [ ! -x "$SHIPPING_BIN" ]; then
+  if [ -f "$SHIPPING_BIN" ]; then
+    chmod +x "$SHIPPING_BIN"
+  else
+    echo "[entrypoint] ERROR: $SHIPPING_BIN not found." >&2
+    exit 1
+  fi
+fi
 
-PRELOAD_LIST="${ISLEPROX_SO}:${ISLEPILOT_SO}"
+PRELOAD_LIST="${ISLEPILOT_SO}:${ISLEPROX_SO}"
 if [ -n "${LD_PRELOAD:-}" ]; then
   export LD_PRELOAD="${LD_PRELOAD}:${PRELOAD_LIST}"
 else
@@ -144,8 +151,8 @@ if [ -n "$SERVER_EXTRA_ARGS" ]; then
 fi
 
 cd "$SERVER_DIR"
-echo "[entrypoint] Starting TheIsleServer.sh on port ${SERVER_PORT}..."
-"$START_SCRIPT" \
+echo "[entrypoint] Starting TheIsleServer-Linux-Shipping on port ${SERVER_PORT}..."
+"$SHIPPING_BIN" TheIsle \
   "-Port=${SERVER_PORT}" \
   -log \
   -LOCALLOGTIMES \
