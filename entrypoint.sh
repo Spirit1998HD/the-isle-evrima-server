@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+ulimit -c 0
+
 STEAMCMD="/home/steam/steamcmd/steamcmd.sh"
 STEAM_APP_ID="412680"
 STEAM_DATA_DIR="/home/steam/data"
@@ -29,7 +31,6 @@ download_plugin() {
   local url="$1"
   local target="$2"
   local tmp="${target}.tmp.$$"
-
   echo "[entrypoint] Updating $(basename "$target")..."
   if curl -fsSL --retry 3 --retry-delay 2 -o "$tmp" "$url" && [ -s "$tmp" ]; then
     chmod 0755 "$tmp"
@@ -50,28 +51,33 @@ merge_json_config() {
   local target="$1"
   local patch_json="$2"
   local tmp="${target}.tmp.$$"
-
   if [ "$patch_json" = "{}" ]; then
     return 0
   fi
-
   if [ -f "$target" ]; then
     jq -s '.[0] * .[1]' "$target" <(printf '%s\n' "$patch_json") > "$tmp"
   else
     printf '%s\n' "$patch_json" | jq '.' > "$tmp"
   fi
-
   mv -f "$tmp" "$target"
 }
 
 term_handler() {
   echo "[entrypoint] Stopping server..."
-  pkill -INT -f "TheIsleServer-Linux-Shipping" || pkill --signal 2 --echo TheIsle || true
+  set +e
+  pkill -INT -f "TheIsleServer-Linux-Shipping" 2>/dev/null || true
+  local elapsed=0
   while pgrep -f "TheIsleServer-Linux-Shipping" >/dev/null 2>&1; do
     sleep 2
+    elapsed=$((elapsed + 2))
+    if [ "$elapsed" -ge 30 ]; then
+      echo "[entrypoint] WARN: Server did not exit after 30s, sending SIGTERM..." >&2
+      pkill -TERM -f "TheIsleServer-Linux-Shipping" 2>/dev/null || true
+      break
+    fi
   done
   if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
-    wait "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" 2>/dev/null
   fi
   exit 0
 }
@@ -87,7 +93,6 @@ if [ ! -e "$FIRST_RUN_MARKER" ] || [ "$UPDATE_ON_START" = "true" ]; then
     +login anonymous \
     +app_update "$STEAM_APP_ID" -beta "$STEAM_BRANCH" \
     +quit
-
   if [ "$UPDATE_ON_START" != "true" ]; then
     touch "$FIRST_RUN_MARKER"
   fi
