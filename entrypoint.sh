@@ -69,6 +69,7 @@ term_handler() {
   fi
   SHUTTING_DOWN=1
   trap '' SIGTERM SIGINT
+  unset LD_PRELOAD
   set +e
   echo "[entrypoint] Stopping server..."
   if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
@@ -151,13 +152,6 @@ if [ ! -x "$SHIPPING_BIN" ]; then
   fi
 fi
 
-PRELOAD_LIST="${ISLEPILOT_SO}:${ISLEPROX_SO}"
-if [ -n "${LD_PRELOAD:-}" ]; then
-  export LD_PRELOAD="${LD_PRELOAD}:${PRELOAD_LIST}"
-else
-  export LD_PRELOAD="$PRELOAD_LIST"
-fi
-
 EXTRA_ARGS=()
 if [ -n "$SERVER_EXTRA_ARGS" ]; then
   # shellcheck disable=SC2206
@@ -165,8 +159,8 @@ if [ -n "$SERVER_EXTRA_ARGS" ]; then
 fi
 
 cd "$SERVER_DIR"
-echo "[entrypoint] Starting TheIsleServer-Linux-Shipping on port ${SERVER_PORT}..."
-"$SHIPPING_BIN" TheIsle \
+echo "[entrypoint] Starting The Isle Server Evrima on port ${SERVER_PORT}..."
+LD_PRELOAD="${ISLEPILOT_SO}:${ISLEPROX_SO}" "$SHIPPING_BIN" TheIsle \
   "-Port=${SERVER_PORT}" \
   -log \
   -LOCALLOGTIMES \
