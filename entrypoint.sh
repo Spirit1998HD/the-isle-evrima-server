@@ -26,6 +26,7 @@ ISLEPROX_CFG="${PLUGIN_DIR}/settings.json"
 ISLEPROX_URL="https://cdn.isle-voip.com/server/linux/TheIsleProxPlugin.so"
 
 SERVER_PID=""
+SHUTTING_DOWN=0
 
 download_plugin() {
   local url="$1"
@@ -63,23 +64,28 @@ merge_json_config() {
 }
 
 term_handler() {
-  echo "[entrypoint] Stopping server..."
+  if [ "$SHUTTING_DOWN" -eq 1 ]; then
+    return 0
+  fi
+  SHUTTING_DOWN=1
+  trap '' SIGTERM SIGINT
   set +e
+  echo "[entrypoint] Stopping server..."
   if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
-    kill -INT "$SERVER_PID" 2>/dev/null || true
+    kill -TERM "$SERVER_PID" 2>/dev/null || true
     local elapsed=0
     while kill -0 "$SERVER_PID" 2>/dev/null; do
-      sleep 2
-      elapsed=$((elapsed + 2))
-      if [ "$elapsed" -ge 30 ]; then
-        echo "[entrypoint] WARN: Server did not exit after 30s, sending SIGTERM..." >&2
-        kill -TERM "$SERVER_PID" 2>/dev/null || true
+      sleep 1
+      elapsed=$((elapsed + 1))
+      if [ "$elapsed" -ge 25 ]; then
+        echo "[entrypoint] WARN: Server did not exit after 25s, sending SIGKILL..." >&2
+        kill -KILL "$SERVER_PID" 2>/dev/null || true
         break
       fi
     done
     wait "$SERVER_PID" >/dev/null 2>&1 || true
   fi
-  pkill -TERM -f "CrashReportClient" 2>/dev/null || true
+  pkill -KILL -f "CrashReportClient" 2>/dev/null || true
   exit 0
 }
 
@@ -171,7 +177,15 @@ echo "[entrypoint] Starting TheIsleServer-Linux-Shipping on port ${SERVER_PORT}.
 SERVER_PID=$!
 
 set +e
-wait "$SERVER_PID"
-EXIT_CODE=$?
+while kill -0 "$SERVER_PID" 2>/dev/null; do
+  wait "$SERVER_PID" 2>/dev/null
+  EXIT_CODE=$?
+  if [ "$SHUTTING_DOWN" -eq 1 ]; then
+    break
+  fi
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    break
+  fi
+done
 set -e
-exit "$EXIT_CODE"
+exit "${EXIT_CODE:-0}"
