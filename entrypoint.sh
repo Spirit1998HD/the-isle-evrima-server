@@ -31,6 +31,7 @@ download_plugin() {
   local url="$1"
   local target="$2"
   local tmp="${target}.tmp.$$"
+
   echo "[entrypoint] Updating $(basename "$target")..."
   if curl -fsSL --retry 3 --retry-delay 2 -o "$tmp" "$url" && [ -s "$tmp" ]; then
     chmod 0755 "$tmp"
@@ -51,22 +52,27 @@ merge_json_config() {
   local target="$1"
   local patch_json="$2"
   local tmp="${target}.tmp.$$"
+
   if [ "$patch_json" = "{}" ]; then
     return 0
   fi
+
   if [ -f "$target" ]; then
     jq -s '.[0] * .[1]' "$target" <(printf '%s\n' "$patch_json") > "$tmp"
   else
-    printf '%s\n' "$patch_json" \vert{} jq '.' > "$tmp"
+    printf '%s\n' "$patch_json" | jq '.' > "$tmp"
   fi
+
   mv -f "$tmp" "$target"
 }
 
 term_handler() {
   echo "[entrypoint] Stopping server..."
   set +e
+
   if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
     kill -INT "$SERVER_PID" 2>/dev/null || true
+
     local elapsed=0
     while kill -0 "$SERVER_PID" 2>/dev/null; do
       sleep 2
@@ -77,8 +83,10 @@ term_handler() {
         break
       fi
     done
+
     wait "$SERVER_PID" >/dev/null 2>&1 || true
   fi
+
   pkill -TERM -f "CrashReportClient" 2>/dev/null || true
   exit 0
 }
@@ -87,7 +95,7 @@ trap term_handler SIGTERM SIGINT
 
 # 1. Install or update the server via SteamCMD
 mkdir -p "$STEAM_DATA_DIR" "$SERVER_DIR"
-if [ ! -e "$FIRST_RUN_MARKER" ] \vert{}\vert{} [ "$UPDATE_ON_START" = "true" ]; then
+if [ ! -e "$FIRST_RUN_MARKER" ] || [ "$UPDATE_ON_START" = "true" ]; then
   echo "[entrypoint] Installing/updating The Isle Dedicated Server (branch: ${STEAM_BRANCH})..."
   HOME="$STEAM_DATA_DIR" "$STEAMCMD" \
     +force_install_dir "$SERVER_DIR" \
@@ -98,3 +106,81 @@ if [ ! -e "$FIRST_RUN_MARKER" ] \vert{}\vert{} [ "$UPDATE_ON_START" = "true" ]; 
   if [ "$UPDATE_ON_START" != "true" ]; then
     touch "$FIRST_RUN_MARKER"
   fi
+fi
+
+# 2. Update both plugins on every start
+mkdir -p "$PLUGIN_DIR"
+download_plugin "$ISLEPILOT_URL" "$ISLEPILOT_SO"
+download_plugin "$ISLEPROX_URL" "$ISLEPROX_SO"
+
+# 3. Merge plugin configuration files only for non-empty environment variables
+ISLEPILOT_PATCH=$(jq -c -n \
+  --arg apiKey "${ISLEPILOT_API_KEY:-}" \
+  --arg backendUrl "${ISLEPILOT_BACKEND_URL:-}" \
+  --arg heartbeatIntervalSeconds "${ISLEPILOT_HEARTBEAT_INTERVAL_SECONDS:-}" \
+  --arg unrealLogPath "${ISLEPILOT_UNREAL_LOG_PATH:-}" \
+  '{}
+   + (if $apiKey != "" then {apiKey: $apiKey} else {} end)
+   + (if $backendUrl != "" then {backendUrl: $backendUrl} else {} end)
+   + (if $heartbeatIntervalSeconds != "" then {heartbeatIntervalSeconds: ($heartbeatIntervalSeconds | tonumber)} else {} end)
+   + (if $unrealLogPath != "" then {unrealLogPath: $unrealLogPath} else {} end)')
+
+merge_json_config "$ISLEPILOT_CFG" "$ISLEPILOT_PATCH"
+
+ISLEPROX_PATCH=$(jq -c -n \
+  --arg channel_name "${ISLEPROX_CHANNEL_NAME:-}" \
+  --arg channel_password "${ISLEPROX_CHANNEL_PASSWORD:-}" \
+  --arg server_hash "${ISLEPROX_SERVER_HASH:-}" \
+  --arg range_normal "${ISLEPROX_RANGE_NORMAL:-}" \
+  --arg range_whisper "${ISLEPROX_RANGE_WHISPER:-}" \
+  --arg range_shouting "${ISLEPROX_RANGE_SHOUTING:-}" \
+  '{}
+   + (if $channel_name != "" then {channel_name: $channel_name} else {} end)
+   + (if $channel_password != "" then {channel_password: $channel_password} else {} end)
+   + (if $server_hash != "" then {server_hash: $server_hash} else {} end)
+   + (if $range_normal != "" then {range_normal: ($range_normal | tonumber)} else {} end)
+   + (if $range_whisper != "" then {range_whisper: ($range_whisper | tonumber)} else {} end)
+   + (if $range_shouting != "" then {range_shouting: ($range_shouting | tonumber)} else {} end)')
+
+merge_json_config "$ISLEPROX_CFG" "$ISLEPROX_PATCH"
+
+# 4. Launch the shipping binary directly with LD_PRELOAD and logging always enabled
+if [ ! -x "$SHIPPING_BIN" ]; then
+  if [ -f "$SHIPPING_BIN" ]; then
+    chmod +x "$SHIPPING_BIN"
+  else
+    echo "[entrypoint] ERROR: $SHIPPING_BIN not found." >&2
+    exit 1
+  fi
+fi
+
+PRELOAD_LIST="${ISLEPILOT_SO}:${ISLEPROX_SO}"
+if [ -n "${LD_PRELOAD:-}" ]; then
+  export LD_PRELOAD="${LD_PRELOAD}:${PRELOAD_LIST}"
+else
+  export LD_PRELOAD="$PRELOAD_LIST"
+fi
+
+EXTRA_ARGS=()
+if [ -n "$SERVER_EXTRA_ARGS" ]; then
+  # shellcheck disable=SC2206
+  EXTRA_ARGS=($SERVER_EXTRA_ARGS)
+fi
+
+cd "$SERVER_DIR"
+echo "[entrypoint] Starting TheIsleServer-Linux-Shipping on port ${SERVER_PORT}..."
+"$SHIPPING_BIN" TheIsle \
+  "-Port=${SERVER_PORT}" \
+  -log \
+  -LOCALLOGTIMES \
+  -nocrashreportclient \
+  "-ini:Engine:[EpicOnlineServices]:DedicatedServerClientId=${EOS_CLIENT_ID}" \
+  "-ini:Engine:[EpicOnlineServices]:DedicatedServerClientSecret=${EOS_CLIENT_SECRET}" \
+  "${EXTRA_ARGS[@]}" &
+SERVER_PID=$!
+
+set +e
+wait "$SERVER_PID"
+EXIT_CODE=$?
+set -e
+exit "$EXIT_CODE"
