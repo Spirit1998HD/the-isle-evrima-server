@@ -78,8 +78,8 @@ term_handler() {
     while kill -0 "$SERVER_PID" 2>/dev/null; do
       sleep 1
       elapsed=$((elapsed + 1))
-      if [ "$elapsed" -ge 25 ]; then
-        echo "[entrypoint] WARN: Server did not exit after 25s, sending SIGKILL..." >&2
+      if [ "$elapsed" -ge 30 ]; then
+        echo "[entrypoint] WARN: Server did not exit after 30s, sending SIGKILL..." >&2
         kill -KILL "$SERVER_PID" 2>/dev/null || true
         break
       fi
@@ -159,7 +159,7 @@ if [ -n "$SERVER_EXTRA_ARGS" ]; then
 fi
 
 cd "$SERVER_DIR"
-echo "[entrypoint] Starting The Isle Server Evrima on port ${SERVER_PORT}..."
+echo "[entrypoint] Starting The Isle Dedicated Server (branch: ${STEAM_BRANCH}) on port ${SERVER_PORT}..."
 LD_PRELOAD="${ISLEPILOT_SO}:${ISLEPROX_SO}" "$SHIPPING_BIN" TheIsle \
   "-Port=${SERVER_PORT}" \
   -log \
