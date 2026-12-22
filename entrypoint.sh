@@ -31,7 +31,6 @@ download_plugin() {
   local url="$1"
   local target="$2"
   local tmp="${target}.tmp.$$"
-
   echo "[entrypoint] Updating $(basename "$target")..."
   if curl -fsSL --retry 3 --retry-delay 2 -o "$tmp" "$url" && [ -s "$tmp" ]; then
     chmod 0755 "$tmp"
@@ -52,27 +51,22 @@ merge_json_config() {
   local target="$1"
   local patch_json="$2"
   local tmp="${target}.tmp.$$"
-
   if [ "$patch_json" = "{}" ]; then
     return 0
   fi
-
   if [ -f "$target" ]; then
     jq -s '.[0] * .[1]' "$target" <(printf '%s\n' "$patch_json") > "$tmp"
   else
     printf '%s\n' "$patch_json" | jq '.' > "$tmp"
   fi
-
   mv -f "$tmp" "$target"
 }
 
 term_handler() {
   echo "[entrypoint] Stopping server..."
   set +e
-
   if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
     kill -INT "$SERVER_PID" 2>/dev/null || true
-
     local elapsed=0
     while kill -0 "$SERVER_PID" 2>/dev/null; do
       sleep 2
@@ -83,10 +77,8 @@ term_handler() {
         break
       fi
     done
-
     wait "$SERVER_PID" >/dev/null 2>&1 || true
   fi
-
   pkill -TERM -f "CrashReportClient" 2>/dev/null || true
   exit 0
 }
@@ -102,7 +94,6 @@ if [ ! -e "$FIRST_RUN_MARKER" ] || [ "$UPDATE_ON_START" = "true" ]; then
     +login anonymous \
     +app_update "$STEAM_APP_ID" -beta "$STEAM_BRANCH" \
     +quit
-
   if [ "$UPDATE_ON_START" != "true" ]; then
     touch "$FIRST_RUN_MARKER"
   fi
