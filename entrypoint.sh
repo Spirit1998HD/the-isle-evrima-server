@@ -130,7 +130,7 @@ merge_json_config "$ISLEPROX_CFG" "$ISLEPROX_PATCH"
 # 4. Launch the default start script with LD_PRELOAD and logging always enabled
 chmod +x "$START_SCRIPT"
 
-PRELOAD_LIST="${ISLEPILOT_SO}:${ISLEPROX_SO}"
+PRELOAD_LIST="${ISLEPROX_SO}:${ISLEPILOT_SO}"
 if [ -n "${LD_PRELOAD:-}" ]; then
   export LD_PRELOAD="${LD_PRELOAD}:${PRELOAD_LIST}"
 else
@@ -145,7 +145,10 @@ fi
 
 cd "$SERVER_DIR"
 echo "[entrypoint] Starting TheIsleServer.sh on port ${SERVER_PORT}..."
-"$START_SCRIPT" TheIsle "?Port=${SERVER_PORT}" -log -LOCALLOGTIMES \
+"$START_SCRIPT" \
+  "-Port=${SERVER_PORT}" \
+  -log \
+  -LOCALLOGTIMES \
   "-ini:Engine:[EpicOnlineServices]:DedicatedServerClientId=${EOS_CLIENT_ID}" \
   "-ini:Engine:[EpicOnlineServices]:DedicatedServerClientSecret=${EOS_CLIENT_SECRET}" \
   "${EXTRA_ARGS[@]}" &
