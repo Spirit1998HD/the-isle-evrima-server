@@ -17,6 +17,9 @@ Unofficial Docker container to host a **The Isle (Evrima)** dedicated server (St
    services:
      server:
        image: spirit1998hd/the-isle-evrima-server:latest
+       container_name: the-isle-evrima-server
+       restart: unless-stopped
+       stop_grace_period: 35s
        ports:
          - "7777:7777/udp"
          - "7778:7778/udp"
@@ -28,8 +31,6 @@ Unofficial Docker container to host a **The Isle (Evrima)** dedicated server (St
          SERVER_PORT: "7777"
          ISLEPILOT_API_KEY: "your-islepilot-api-key"
          ISLEPROX_SERVER_HASH: "your-voice-server-hash"
-       restart: unless-stopped
-       stop_grace_period: 35s
        volumes:
          - type: bind
            source: /home/example/theisle/server
