@@ -95,6 +95,6 @@ The `Dockerfile` does not hardcode `EXPOSE` so port mappings stay flexible via `
 
 | Port | Protocol | Description |
 | :--- | :--- | :--- |
-| `7777` | UDP/TCP | Default game server port (adjust with `SERVER_PORT` and `Game.ini`) |
+| `7777` | TCP/UDP | Default game server port (adjust with `SERVER_PORT` and `Game.ini`) |
 | `7778` | UDP | Secondary game/query port (adjust to match `Game.ini`) |
 | `10000` | TCP | RCON port (adjust to match `Game.ini`) |
