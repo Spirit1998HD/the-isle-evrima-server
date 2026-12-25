@@ -5,13 +5,7 @@ LABEL org.opencontainers.image.source="https://github.com/Spirit1998HD/the-isle-
       maintainer="https://github.com/Spirit1998HD"
 
 ENV DEBIAN_FRONTEND=noninteractive \
-    TZ="UTC" \
-    STEAM_BRANCH="evrima" \
-    UPDATE_ON_START="false" \
-    SERVER_PORT="7777" \
-    SERVER_EXTRA_ARGS="" \
-    EOS_CLIENT_ID="xyza7891gk5PRo3J7G9puCJGFJjmEguW" \
-    EOS_CLIENT_SECRET="pKWl6t5i9NJK8gTpVlAxzENZ65P8hYzodV8Dqe5Rlc8"
+    TZ="UTC"
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \

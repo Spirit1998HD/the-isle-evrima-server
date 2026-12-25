@@ -19,15 +19,13 @@ Unofficial Docker container to host a **The Isle (Evrima)** dedicated server (St
        image: spirit1998hd/the-isle-evrima-server:latest
        container_name: the-isle-evrima-server
        restart: unless-stopped
-       stop_grace_period: 35s
+       stop_grace_period: 45s
        ports:
          - "7777:7777/udp"
          - "7778:7778/udp"
          - "10000:10000/tcp"
        environment:
          TZ: "UTC"
-         STEAM_BRANCH: "evrima"
-         UPDATE_ON_START: "false"
          SERVER_PORT: "7777"
          ISLEPILOT_API_KEY: "your-islepilot-api-key"
          ISLEPROX_SERVER_HASH: "your-voice-server-hash"
@@ -58,11 +56,12 @@ Unofficial Docker container to host a **The Isle (Evrima)** dedicated server (St
 | :--- | :--- | :--- |
 | `TZ` | Container timezone | `UTC` |
 | `STEAM_BRANCH` | SteamCMD beta branch for App `412680` | `evrima` |
-| `UPDATE_ON_START` | Run SteamCMD `app_update` on every container start (`true`/`false`) | `false` |
+| `UPDATE_ON_START` | Run SteamCMD `app_update` on every container start (`true`/`false`) | `true` |
 | `SERVER_PORT` | Unreal `-Port=` argument passed to `TheIsleServer-Linux-Shipping` | `7777` |
+| `SERVER_STOP_GRACE_SECONDS` | Grace timeout in seconds in `entrypoint.sh` before sending `SIGKILL` | `30` |
 | `SERVER_EXTRA_ARGS` | Additional CLI flags appended to the server launch command | `""` |
-| `EOS_CLIENT_ID` | Epic Online Services `DedicatedServerClientId` INI override | `xyza7891gk5PRo3J7G9puCJGFJjmEguW` |
-| `EOS_CLIENT_SECRET` | Epic Online Services `DedicatedServerClientSecret` INI override | `pKWl6t5i9NJK8gTpVlAxzENZ65P8hYzodV8Dqe5Rlc8` |
+| `EOS_CLIENT_ID` | Epic Online Services `DedicatedServerClientId` INI override (fallback in `entrypoint.sh`) | `xyza7891gk5PRo3J7G9puCJGFJjmEguW` |
+| `EOS_CLIENT_SECRET` | Epic Online Services `DedicatedServerClientSecret` INI override (fallback in `entrypoint.sh`) | `pKWl6t5i9NJK8gTpVlAxzENZ65P8hYzodV8Dqe5Rlc8` |
 
 ### IslePilot Plugin (`TheIsle/Binaries/Linux/islepilot-config.json`)
 

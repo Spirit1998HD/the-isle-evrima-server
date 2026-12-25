@@ -13,9 +13,12 @@ PLUGIN_DIR="${SERVER_DIR}/TheIsle/Binaries/Linux"
 SHIPPING_BIN="${PLUGIN_DIR}/TheIsleServer-Linux-Shipping"
 
 STEAM_BRANCH="${STEAM_BRANCH:-evrima}"
-UPDATE_ON_START="${UPDATE_ON_START:-false}"
+UPDATE_ON_START="${UPDATE_ON_START:-true}"
 SERVER_PORT="${SERVER_PORT:-7777}"
+SERVER_STOP_GRACE_SECONDS="${SERVER_STOP_GRACE_SECONDS:-30}"
 SERVER_EXTRA_ARGS="${SERVER_EXTRA_ARGS:-}"
+EOS_CLIENT_ID="${EOS_CLIENT_ID:-xyza7891gk5PRo3J7G9puCJGFJjmEguW}"
+EOS_CLIENT_SECRET="${EOS_CLIENT_SECRET:-pKWl6t5i9NJK8gTpVlAxzENZ65P8hYzodV8Dqe5Rlc8}"
 
 ISLEPILOT_SO="${PLUGIN_DIR}/libisleplugin.so"
 ISLEPILOT_CFG="${PLUGIN_DIR}/islepilot-config.json"
@@ -26,6 +29,7 @@ ISLEPROX_CFG="${PLUGIN_DIR}/settings.json"
 ISLEPROX_URL="https://cdn.isle-voip.com/server/linux/TheIsleProxPlugin.so"
 
 SERVER_PID=""
+SERVER_PGID=""
 SHUTTING_DOWN=0
 
 download_plugin() {
@@ -71,28 +75,56 @@ term_handler() {
   trap '' SIGTERM SIGINT
   unset LD_PRELOAD
   set +e
-  echo "[entrypoint] Stopping server..."
-  if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
+
+  local target_pgid="${SERVER_PGID:-}"
+  if [ -z "$target_pgid" ] && [ -n "$SERVER_PID" ]; then
+    target_pgid="$(ps -o pgid= -p "$SERVER_PID" 2>/dev/null | tr -d ' ' || true)"
+  fi
+
+  echo "[entrypoint] Stopping server (PID=${SERVER_PID:-none}, PGID=${target_pgid:-none})..."
+
+  if [ -n "$target_pgid" ] && kill -0 -- "-${target_pgid}" 2>/dev/null; then
+    kill -TERM -- "-${target_pgid}" 2>/dev/null || true
+  elif [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
     kill -TERM "$SERVER_PID" 2>/dev/null || true
-    local elapsed=0
-    while kill -0 "$SERVER_PID" 2>/dev/null; do
-      sleep 1
-      elapsed=$((elapsed + 1))
-      if [ "$elapsed" -ge 30 ]; then
-        echo "[entrypoint] WARN: Server did not exit after 30s, sending SIGKILL..." >&2
-        kill -KILL "$SERVER_PID" 2>/dev/null || true
-        break
-      fi
-    done
+  else
+    echo "[entrypoint] Server process already exited."
+    pkill -KILL -x "CrashReportClient-Linux-Shipping" 2>/dev/null || true
+    pkill -KILL -f "CrashReportClient" 2>/dev/null || true
+    exit 0
+  fi
+
+  local elapsed=0
+  local grace="${SERVER_STOP_GRACE_SECONDS:-30}"
+  while [ "$elapsed" -lt "$grace" ]; do
+    if [ -n "$target_pgid" ]; then
+      pgrep -g "$target_pgid" >/dev/null 2>&1 || break
+    else
+      kill -0 "$SERVER_PID" 2>/dev/null || break
+    fi
+    sleep 1
+    elapsed=$((elapsed + 1))
+  done
+
+  if [ -n "$target_pgid" ] && pgrep -g "$target_pgid" >/dev/null 2>&1; then
+    echo "[entrypoint] WARN: Server group PGID=${target_pgid} still alive after ${grace}s, sending SIGKILL..." >&2
+    kill -KILL -- "-${target_pgid}" 2>/dev/null || true
+    sleep 1
+    wait "$SERVER_PID" >/dev/null 2>&1 || true
+    pkill -KILL -f "CrashReportClient" 2>/dev/null || true
+    exit 137
+  fi
+
+  if [ -n "$SERVER_PID" ]; then
     wait "$SERVER_PID" >/dev/null 2>&1 || true
   fi
   pkill -KILL -f "CrashReportClient" 2>/dev/null || true
-  exit 0
+  echo "[entrypoint] Server stopped cleanly after ${elapsed}s."
+  exit 143
 }
 
 trap term_handler SIGTERM SIGINT
 
-# 1. Install or update the server via SteamCMD
 mkdir -p "$STEAM_DATA_DIR" "$SERVER_DIR"
 if [ ! -e "$FIRST_RUN_MARKER" ] || [ "$UPDATE_ON_START" = "true" ]; then
   echo "[entrypoint] Installing/updating The Isle Dedicated Server (branch: ${STEAM_BRANCH})..."
@@ -106,12 +138,10 @@ if [ ! -e "$FIRST_RUN_MARKER" ] || [ "$UPDATE_ON_START" = "true" ]; then
   fi
 fi
 
-# 2. Update both plugins on every start
 mkdir -p "$PLUGIN_DIR"
 download_plugin "$ISLEPILOT_URL" "$ISLEPILOT_SO"
 download_plugin "$ISLEPROX_URL" "$ISLEPROX_SO"
 
-# 3. Merge plugin configuration files only for non-empty environment variables
 ISLEPILOT_PATCH=$(jq -c -n \
   --arg apiKey "${ISLEPILOT_API_KEY:-}" \
   --arg backendUrl "${ISLEPILOT_BACKEND_URL:-}" \
@@ -142,7 +172,6 @@ ISLEPROX_PATCH=$(jq -c -n \
 
 merge_json_config "$ISLEPROX_CFG" "$ISLEPROX_PATCH"
 
-# 4. Launch the shipping binary directly with LD_PRELOAD and logging always enabled
 if [ ! -x "$SHIPPING_BIN" ]; then
   if [ -f "$SHIPPING_BIN" ]; then
     chmod +x "$SHIPPING_BIN"
@@ -160,7 +189,7 @@ fi
 
 cd "$SERVER_DIR"
 echo "[entrypoint] Starting The Isle Dedicated Server (branch: ${STEAM_BRANCH}) on port ${SERVER_PORT}..."
-LD_PRELOAD="${ISLEPILOT_SO}:${ISLEPROX_SO}" "$SHIPPING_BIN" TheIsle \
+LD_PRELOAD="${ISLEPILOT_SO}:${ISLEPROX_SO}" setsid "$SHIPPING_BIN" TheIsle \
   "-Port=${SERVER_PORT}" \
   -log \
   -LOCALLOGTIMES \
@@ -169,6 +198,7 @@ LD_PRELOAD="${ISLEPILOT_SO}:${ISLEPROX_SO}" "$SHIPPING_BIN" TheIsle \
   "-ini:Engine:[EpicOnlineServices]:DedicatedServerClientSecret=${EOS_CLIENT_SECRET}" \
   "${EXTRA_ARGS[@]}" &
 SERVER_PID=$!
+SERVER_PGID="$(ps -o pgid= -p "$SERVER_PID" 2>/dev/null | tr -d ' ' || true)"
 
 set +e
 while kill -0 "$SERVER_PID" 2>/dev/null; do
