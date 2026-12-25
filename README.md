@@ -2,17 +2,21 @@
 
 Unofficial Docker container to host a **The Isle (Evrima)** dedicated server (Steam App `412680`). It bundles and automatically updates both **IslePilot** (`libisleplugin.so`) and **TheIsleProxPlugin** (`TheIsleProxPlugin.so`) on every start, stores both plugins and their JSON configs under `TheIsle/Binaries/Linux`, loads them via `LD_PRELOAD` directly on `TheIsleServer-Linux-Shipping` with logging (`-log -LOCALLOGTIMES`) always enabled, and merges environment variables into the plugin JSON configs without wiping existing manual edits.
 
-> [!NOTE]
+> \[!NOTE\]
 > The container runs as the non-root `steam` user (UID/GID `1000:1000`).
 
 ## How to use
 
 1. Create host directories for the server files and SteamCMD data (e.g. `/home/example/theisle/server` and `/home/example/theisle/data`).
+
 2. Set ownership to UID/GID `1000:1000`:
+
    ```bash
    chown -R 1000:1000 /home/example/theisle/server /home/example/theisle/data
    ```
+
 3. Create a `docker-compose.yml` file:
+
    ```yaml
    services:
      server:
@@ -21,6 +25,7 @@ Unofficial Docker container to host a **The Isle (Evrima)** dedicated server (St
        restart: unless-stopped
        stop_grace_period: 45s
        ports:
+         - "7777:7777/tcp"
          - "7777:7777/udp"
          - "7778:7778/udp"
          - "10000:10000/tcp"
@@ -37,15 +42,16 @@ Unofficial Docker container to host a **The Isle (Evrima)** dedicated server (St
            source: /home/example/theisle/data
            target: /home/steam/data
    ```
+
 4. Replace the placeholder values and mount paths, then start the stack (`docker compose up -d`). On the first run, SteamCMD keeps its cache/metadata in `/home/steam/data`, installs the dedicated server into `/home/steam/server`, and creates `.installed`.
 
-> [!IMPORTANT]
+> \[!IMPORTANT\]
 > Adjust the exposed ports if needed to match the values configured in your `Game.ini`.
 
-> [!IMPORTANT]
+> \[!IMPORTANT\]
 > `ISLEPROX_SERVER_HASH` defaults to `CHANGE_ME`; while set to `CHANGE_ME`, the proximity voice plugin stays disconnected on purpose.
 
-> [!TIP]
+> \[!TIP\]
 > Existing `TheIsle/Binaries/Linux/islepilot-config.json` and `TheIsle/Binaries/Linux/settings.json` files are merged via `jq` (`merge_json_config`): only non-empty environment variables overwrite their corresponding keys, preserving manual edits and unknown fields.
 
 ## Environment variables
@@ -89,6 +95,6 @@ The `Dockerfile` does not hardcode `EXPOSE` so port mappings stay flexible via `
 
 | Port | Protocol | Description |
 | :--- | :--- | :--- |
-| `7777` | UDP | Default game server port (adjust with `SERVER_PORT` and `Game.ini`) |
+| `7777` | UDP/TCP | Default game server port (adjust with `SERVER_PORT` and `Game.ini`) |
 | `7778` | UDP | Secondary game/query port (adjust to match `Game.ini`) |
 | `10000` | TCP | RCON port (adjust to match `Game.ini`) |
