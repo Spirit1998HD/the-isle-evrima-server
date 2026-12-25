@@ -29,7 +29,6 @@ ISLEPROX_CFG="${PLUGIN_DIR}/settings.json"
 ISLEPROX_URL="https://cdn.isle-voip.com/server/linux/TheIsleProxPlugin.so"
 
 SERVER_PID=""
-SERVER_PGID=""
 SHUTTING_DOWN=0
 
 download_plugin() {
@@ -76,20 +75,12 @@ term_handler() {
   unset LD_PRELOAD
   set +e
 
-  local target_pgid="${SERVER_PGID:-}"
-  if [ -z "$target_pgid" ] && [ -n "$SERVER_PID" ]; then
-    target_pgid="$(ps -o pgid= -p "$SERVER_PID" 2>/dev/null | tr -d ' ' || true)"
-  fi
+  echo "[entrypoint] Stopping server (PID=${SERVER_PID:-none})..."
 
-  echo "[entrypoint] Stopping server (PID=${SERVER_PID:-none}, PGID=${target_pgid:-none})..."
-
-  if [ -n "$target_pgid" ] && kill -0 -- "-${target_pgid}" 2>/dev/null; then
-    kill -TERM -- "-${target_pgid}" 2>/dev/null || true
-  elif [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
+  if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
     kill -TERM "$SERVER_PID" 2>/dev/null || true
   else
     echo "[entrypoint] Server process already exited."
-    pkill -KILL -x "CrashReportClient-Linux-Shipping" 2>/dev/null || true
     pkill -KILL -f "CrashReportClient" 2>/dev/null || true
     exit 0
   fi
@@ -97,27 +88,21 @@ term_handler() {
   local elapsed=0
   local grace="${SERVER_STOP_GRACE_SECONDS:-30}"
   while [ "$elapsed" -lt "$grace" ]; do
-    if [ -n "$target_pgid" ]; then
-      pgrep -g "$target_pgid" >/dev/null 2>&1 || break
-    else
-      kill -0 "$SERVER_PID" 2>/dev/null || break
-    fi
+    kill -0 "$SERVER_PID" 2>/dev/null || break
     sleep 1
     elapsed=$((elapsed + 1))
   done
 
-  if [ -n "$target_pgid" ] && pgrep -g "$target_pgid" >/dev/null 2>&1; then
-    echo "[entrypoint] WARN: Server group PGID=${target_pgid} still alive after ${grace}s, sending SIGKILL..." >&2
-    kill -KILL -- "-${target_pgid}" 2>/dev/null || true
+  if kill -0 "$SERVER_PID" 2>/dev/null; then
+    echo "[entrypoint] WARN: Server PID=${SERVER_PID} still alive after ${grace}s, sending SIGKILL..." >&2
+    kill -KILL "$SERVER_PID" 2>/dev/null || true
     sleep 1
     wait "$SERVER_PID" >/dev/null 2>&1 || true
     pkill -KILL -f "CrashReportClient" 2>/dev/null || true
     exit 137
   fi
 
-  if [ -n "$SERVER_PID" ]; then
-    wait "$SERVER_PID" >/dev/null 2>&1 || true
-  fi
+  wait "$SERVER_PID" >/dev/null 2>&1 || true
   pkill -KILL -f "CrashReportClient" 2>/dev/null || true
   echo "[entrypoint] Server stopped cleanly after ${elapsed}s."
   exit 143
@@ -189,7 +174,7 @@ fi
 
 cd "$SERVER_DIR"
 echo "[entrypoint] Starting The Isle Dedicated Server (branch: ${STEAM_BRANCH}) on port ${SERVER_PORT}..."
-LD_PRELOAD="${ISLEPILOT_SO}:${ISLEPROX_SO}" setsid "$SHIPPING_BIN" TheIsle \
+LD_PRELOAD="${ISLEPILOT_SO}:${ISLEPROX_SO}" "$SHIPPING_BIN" TheIsle \
   "-Port=${SERVER_PORT}" \
   -log \
   -LOCALLOGTIMES \
@@ -198,7 +183,6 @@ LD_PRELOAD="${ISLEPILOT_SO}:${ISLEPROX_SO}" setsid "$SHIPPING_BIN" TheIsle \
   "-ini:Engine:[EpicOnlineServices]:DedicatedServerClientSecret=${EOS_CLIENT_SECRET}" \
   "${EXTRA_ARGS[@]}" &
 SERVER_PID=$!
-SERVER_PGID="$(ps -o pgid= -p "$SERVER_PID" 2>/dev/null | tr -d ' ' || true)"
 
 set +e
 while kill -0 "$SERVER_PID" 2>/dev/null; do
